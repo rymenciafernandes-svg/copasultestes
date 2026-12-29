@@ -477,6 +477,11 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
 #p-deteriorados small,#pd-lista,#pd-status{color:var(--ui-muted);font-size:13px;line-height:1.55}
 #pd-lista,#pd-status:not(:empty){margin-top:12px;overflow-wrap:anywhere}
 #pd-lista article{border-top:1px solid var(--ui-border);padding:13px 0}
+#pd-picker{min-width:0}
+#pd-cam{flex:0 0 46px}
+#pd-produtos:not(:empty){max-height:210px;overflow-y:auto;overscroll-behavior:contain;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:8px;margin-top:6px;padding:5px;font-size:14px}
+#pd-produtos button{display:block;width:100%;white-space:normal;overflow-wrap:anywhere;min-height:46px;text-align:left;background:transparent;color:var(--ui-text);font:inherit;padding:10px;border:0;border-bottom:1px solid var(--ui-border)}
+#pd-produtos button:is(:focus,:hover){background:var(--ui-hover)}
 #pd-lista strong{font-size:15px;color:var(--ui-text)}
 @media(min-width:900px){#p-deteriorados .page-body{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:18px}}
 </style>
@@ -787,8 +792,16 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
     <form class="card" id="pd-form">
       <div class="card-title">Registrar perda</div>
       <div class="pd-grid">
-        <label class="pd-wide">Produto<input name="produto" list="pd-produtos" required maxlength="300" autocomplete="off" placeholder="Nome ou código do produto"></label>
-        <datalist id="pd-produtos"></datalist>
+        <div class="pd-wide" id="pd-picker">
+          <label for="pd-input">Produto</label>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:5px">
+            <input id="pd-input" name="produto" required maxlength="300" autocomplete="off" placeholder="Nome ou código" style="margin:0;font-size:16px">
+            <button class="btn-cam" id="pd-cam" type="button" aria-label="Escanear código de barras" title="Escanear com Câmera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+          </div>
+          <div id="pd-produtos"></div>
+        </div>
         <small class="pd-wide" id="pd-catalogo"></small>
         <label>Quantidade<input name="qtd" type="number" min="0.001" step="0.001" required placeholder="0" inputmode="decimal"></label>
         <label>Unidade<select name="un"><option>UN</option><option>KG</option><option>G</option><option>L</option><option>ML</option><option>CX</option><option>PCT</option></select></label>
@@ -3378,7 +3391,59 @@ function init(){
     }catch{list.textContent='Não foi possível ler o histórico local.'}
   }
   el('busca').oninput=render;
-  f.produto.oninput=()=>f.produto.setCustomValidity('');
+  const input=f.produto, results=el('produtos');
+  const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  let pending=false, opened=false;
+  function hide(){opened=false;results.replaceChildren()}
+  function choose(p){
+    input.value=p.label;
+    input.setCustomValidity('');
+    pending=false;hide();input.blur();
+    el('catalogo').textContent=p.codBarra?'Código de barras: '+p.codBarra:'Produto selecionado.';
+  }
+  function show(){
+    opened=true;
+    results.replaceChildren();
+    if(!products.length)return;
+    const q=norm(input.value);
+    const matches=products.filter(p=>p.search.includes(q));
+    matches.sort((a,b)=>Number(b.codBarra===q||b.id===q)-Number(a.codBarra===q||a.id===q));
+    if(!matches.length){results.textContent='Nenhum produto encontrado. Confira o código ou digite o nome.';return}
+    let pos=0;
+    function more(){
+      for(const p of matches.slice(pos,pos+30)){
+        const btn=document.createElement('button');
+        btn.type='button';btn.textContent=p.label+(p.codBarra?' · '+p.codBarra:'');
+        btn.onclick=()=>choose(p);results.append(btn);
+      }
+      pos+=30;
+      if(pos<matches.length){
+        const next=document.createElement('button');
+        next.type='button';next.textContent='Ver mais produtos';
+        next.onclick=()=>{next.remove();more()};results.append(next);
+      }
+    }
+    more();results.scrollTop=0;
+  }
+  function scanned(){
+    pending=true;
+    const code=input.value.trim();
+    const hits=products.filter(p=>p.codBarra===code);
+    const found=hits.length?hits:products.filter(p=>p.id===code);
+    if(found.length===1)choose(found[0]);
+    else {input.setCustomValidity('Selecione um produto ou digite o nome.');show()}
+  }
+  el('cam').onclick=()=>{hide();window.abrirScannerAoVivo('pd-input',scanned)};
+  input.onfocus=input.onclick=show;
+  input.oninput=()=>{
+    pending=false;input.setCustomValidity('');
+    if(products.length)el('catalogo').textContent='Escolha na lista ou digite o nome manualmente.';
+    show();
+  };
+  input.onkeydown=e=>{if(e.key==='Escape')hide()};
+  document.addEventListener('click',e=>{if(!el('picker').contains(e.target))hide()});
+  form.addEventListener('reset',()=>{pending=false;hide();input.setCustomValidity('')});
+
   form.onsubmit=e=>{
     e.preventDefault();
     const row=Object.fromEntries(new FormData(form));
@@ -3406,8 +3471,9 @@ function init(){
       const data=await window.buscarProdutosSupabase();
       if(n!==request || key!==current())return;
       products=data.filter(p=>p.nome).map(p=>({...p,label:p.nome+(p.id?' — '+p.id:'')}));
-      el('produtos').replaceChildren(...products.map(p=>new Option(p.codBarra || p.label,p.label)));
+      for(const p of products)p.search=norm([p.nome,p.id,p.codBarra].join(' '));
       el('catalogo').textContent='Escolha na lista ou digite o nome manualmente.';
+      if(pending)scanned();else if(opened)show();
     }catch{if(n===request)el('catalogo').textContent='Catálogo indisponível. Digite o nome do produto.'}
   };
 })();

@@ -7,7 +7,7 @@ async function download(path){const r=await fetch(BASE+'/storage/v1/object/oc-do
 module.exports=async(req,res)=>{let claimed=false,id;try{
  if(req.method!=='POST')return send(res,405,{error:'Método não permitido'});
  if(!configured())return send(res,503,{error:'Configuração privada indisponível'});
- const u=await auth(req);if(!u)return send(res,401,{error:'Sessão expirada. Entre novamente.'});
+ const u=await auth(req);if(!u)return send(res,401,{error:'Sessão expirada. Entre novamente.'});if(!vmaxPode(u,'ordens-compra'))return send(res,403,{error:'Acesso não autorizado.'});
  id=req.body?.id;if(!uuid(id)||req.body?.confirmar!==true)return send(res,400,{error:'Confirme o envio da ordem selecionada.'});
  const scriptUrl=String(process.env.OC_APPS_SCRIPT_URL||'').trim();
  const scriptToken=String(process.env.OC_APPS_SCRIPT_TOKEN||'').trim();
@@ -29,3 +29,19 @@ module.exports=async(req,res)=>{let claimed=false,id;try{
  await query('oc_anexos',{id:'eq.'+id},'PATCH',{status_envio:'enviado',enviado_em:new Date().toISOString(),enviado_por:u.nome||u.usuario,provedor_id:response.id||null,erro_envio:null});claimed=false;
  return send(res,200,{ok:true,id:response.id||null,remetente_real:response.remetenteReal||'Conta autorizada do Apps Script',reply_to:oc.remetente});
  }catch(e){console.error('OC envio',e);if(claimed){/* Falha incerta: NÃO liberar automaticamente o envio, para evitar duplicatas. */}return send(res,500,{error:claimed?'O resultado do envio é incerto. Verifique o provedor e os logs antes de qualquer nova tentativa.':'Não foi possível processar o envio: '+String(e.message||'erro').slice(0,180)})}};
+
+function vmaxPerms(value){
+  const p=String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!p.includes('modulos_v2')){
+    p.push('uniformes');
+    if(p.includes('gestao'))p.push('ordens-compra');
+    if(p.includes('validade'))p.push('deteriorados');
+    if(p.includes('relatorio'))p.push('historico');
+  }
+  return [...new Set(p)];
+}
+function vmaxPode(u,key){
+  if(!u)return false;
+  const p=vmaxPerms(u.permissoes);
+  return /gerente|administrador/i.test(u.funcao||'')||String(u.usuario).toLowerCase()==='admin'||p.includes('admin')||p.includes(key);
+}

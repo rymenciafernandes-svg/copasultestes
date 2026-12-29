@@ -1,47 +1,77 @@
 const {auth,send,configured}=require('./_shared');
-const url='https://script.google.com/macros/s/AKfycbx0r0Xn9BP7Nrf0JoCRQQv8cvqVRZZWNIVU2Ub8HAqlyHbhm7GnM1F5xrP2y8ndylPO/exec';
+const bucket='vmax-historico-v1';
+const valid=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
+const root='/object/'+bucket+'/';
+const json=(body,method='POST')=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+async function ensure(){
+  const path='/bucket/'+bucket;
+  let r=await storage(path);
+  if(!r.ok){
+    await storage('/bucket',json({id:bucket,name:bucket,public:false,allowed_mime_types:['application/json','image/jpeg'],file_size_limit:600000}));
+    r=await storage(path);
+  }
+  if(!r.ok||(await r.json()).public!==false)throw Error('bucket');
+}
+async function put(name,body,type){
+  const r=await storage(root+name,{method:'POST',headers:{'Content-Type':type,'x-upsert':'false'},body});
+  if(!r.ok){
+    const e=await r.json();
+    if(e.error!=='Duplicate'&&e.code!=='KeyAlreadyExists'&&Number(e.statusCode)!==409)throw Error('upload');
+  }
+}
+async function item(id){
+  const r=await storage(root+'registros/'+id+'.json');
+  if(!r.ok)throw Error('registro');
+  return r.json();
+}
 module.exports=async(req,res)=>{
   if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json'))return send(res,400,{});
-  const token=process.env.PERDAS_TOKEN;
-  if(!configured()||!token||token.length<32)return send(res,503,{});
+  if(!configured())return send(res,503,{});
   try{
     const u=await auth(req);
-    if(!u)return send(res,401,{});
-    if(!vmaxPode(u,'deteriorados'))return send(res,403,{error:'Acesso não autorizado.'});
-    const {acao,rows=[],usuario}=req.body;
-    if(String(usuario)!==String(u.id||u.usuario))return send(res,401,{});
-    if(!['sync','resolver','foto'].includes(acao)||!Array.isArray(rows)||rows.length>100||rows.some(r=>!r||!/^[-0-9a-f]{36}$/i.test(r.id)))return send(res,400,{});
-    if(acao==='foto'){
-      if(rows.length!==1)return send(res,400,{});
-      const img=await storage('/object/vmax-perdas/'+rows[0].id+'.jpg');
-      if(!img.ok)return send(res,404,{});
-      return send(res,200,{foto:'data:image/jpeg;base64,'+Buffer.from(await img.arrayBuffer()).toString('base64')});
-    }
-    const fotos=rows.filter(r=>r.foto);
-    if(fotos.length>1 || (acao!=='sync'&&fotos.length))return send(res,400,{});
-    for(const row of fotos){
-      if(typeof row.foto!=='string'||!row.foto.startsWith('data:image/jpeg;base64,')||row.foto.length>600000||String(row.obs||'').length>490)return send(res,400,{});
-      const jpg=Buffer.from(row.foto.slice(23),'base64');
-      if(jpg.length<4||jpg.readUInt16BE(0)!==65496||jpg.readUInt16BE(jpg.length-2)!==65497)return send(res,400,{});
-      await privateBucket();
-      const result=await storage('/object/vmax-perdas/'+row.id+'.jpg',{method:'POST',headers:{'Content-Type':'image/jpeg','x-upsert':'false'},body:jpg});
-      if(!result.ok){
-        const err=await result.json();
-        if(err.error!=='Duplicate'&&err.code!=='KeyAlreadyExists'&&Number(err.statusCode)!==409)throw Error();
+    if(!u||String(req.body.usuario)!==String(u.id||u.usuario))return send(res,401,{});
+    if(!vmaxPode(u,'deteriorados'))return send(res,403,{});
+    const {acao,id,row,offset=0}=req.body;
+    await ensure();
+    if(acao==='listar'){
+      if(!Number.isSafeInteger(offset)||offset<0)return send(res,400,{});
+      const r=await storage('/object/list/'+bucket,json({prefix:'registros/',limit:40,offset,sortBy:{column:'created_at',order:'desc'}}));
+      if(!r.ok)throw Error('lista');
+      const files=await r.json(),rows=[];
+      for(let i=0;i<files.length;i+=8){
+        const ids=files.slice(i,i+8).map(x=>x.name.replace(/\.json$/,'')).filter(valid);
+        rows.push(...await Promise.all(ids.map(item)));
       }
-      row.obs='[Foto] '+(row.obs||'');
+      return send(res,200,{rows,more:files.length===40});
     }
-    const clean=rows.map(r=>({id:r.id,produto:r.produto,qtd:r.qtd,un:r.un,dia:r.dia,lote:r.lote,motivo:r.motivo,obs:r.obs}));
-    const resp=await fetch(url,{method:'POST',body:JSON.stringify({action:'pdPrivado',token,acao,rows:clean,autor:u.nome||u.usuario}),signal:AbortSignal.timeout(20000)});
-    const data=await resp.json();
-    if(!resp.ok||!Array.isArray(data.perdas))throw Error();
-    for(const r of data.perdas)if(String(r.obs||'').startsWith('[Foto]')){
-      r.temFoto=true;r.obs=r.obs.slice(6).trim();
+    if(!valid(id))return send(res,400,{});
+    if(acao==='salvar'){
+      if(!row||!String(row.produto||'').trim()||!(Number(row.qtd)>0)||!Number.isFinite(Number(row.qtd))||!/^\d{4}-\d\d-\d\d$/.test(row.dia))return send(res,400,{});
+      const data={id,responsavel:u.nome||u.usuario,temFoto:!!row.foto};
+      for(const k of ['produto','dia','qtd','un','motivo','obs','lote'])data[k]=String(row[k]??'').slice(0,500);
+      if(row.foto){
+        if(typeof row.foto!=='string'||!row.foto.startsWith('data:image/jpeg;base64,')||row.foto.length>600000)return send(res,400,{});
+        const jpg=Buffer.from(row.foto.slice(23),'base64');
+        if(jpg.length<4||jpg.readUInt16BE(0)!==65496||jpg.readUInt16BE(jpg.length-2)!==65497)return send(res,400,{});
+        await put('fotos/'+id+'.jpg',jpg,'image/jpeg');
+      }
+      await put('registros/'+id+'.json',JSON.stringify(data),'application/json');
+      return send(res,200,{row:await item(id)});
     }
-    return send(res,200,data);
-  }catch{send(res,502,{})}
+    if(acao==='foto'){
+      if(!(await item(id)).temFoto)return send(res,404,{});
+      const r=await storage(root+'fotos/'+id+'.jpg');
+      if(!r.ok)return send(res,404,{});
+      return send(res,200,{foto:'data:image/jpeg;base64,'+Buffer.from(await r.arrayBuffer()).toString('base64')});
+    }
+    if(acao==='excluir'){
+      const r=await storage('/object/'+bucket,json({prefixes:['registros/'+id+'.json','fotos/'+id+'.jpg']},'DELETE'));
+      if(!r.ok)throw Error('excluir');
+      return send(res,200,{ok:true});
+    }
+    return send(res,400,{});
+  }catch(e){console.error('Vmax perdas',e.message);return send(res,502,{})}
 };
-
 function vmaxPerms(value){
   const p=String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
   if(!p.includes('modulos_v2')){
@@ -61,13 +91,4 @@ function vmaxPode(u,key){
 function storage(path,options={}){
   const key=process.env.SUPABASE_SERVICE_ROLE_KEY;
   return fetch(new URL('/storage/v1'+path,process.env.SUPABASE_URL),{...options,headers:{apikey:key,Authorization:'Bearer '+key,...options.headers}});
-}
-async function privateBucket(){
-  const info=()=>storage('/bucket/vmax-perdas');
-  let r=await info();
-  if(!r.ok){
-    await storage('/bucket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:'vmax-perdas',name:'vmax-perdas',public:false,allowed_mime_types:['image/jpeg'],file_size_limit:500000})});
-    r=await info();
-  }
-  if(!r.ok||(await r.json()).public!==false)throw Error();
 }

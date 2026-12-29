@@ -791,6 +791,11 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
 <div id="p-deteriorados" class="page">
   <div class="page-header"><button class="back" data-nav="home">Voltar</button><div class="page-title">Produtos Deteriorados</div></div>
   <div class="page-body">
+    <dialog id="pd-zoom" style="margin:auto;border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-text);border-radius:14px;padding:14px;max-width:94vw">
+      <button type="button" class="back" id="pd-fechar">Fechar</button>
+      <p id="pd-legenda" style="overflow-wrap:anywhere;margin:10px 0"></p>
+      <img id="pd-ampliada" alt="Produto deteriorado" style="display:block;max-width:100%;max-height:72vh">
+    </dialog>
     <form class="card" id="pd-form">
       <div class="card-title">Registrar perda</div>
       <div class="pd-grid">
@@ -811,6 +816,18 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
         <label>Lote (opcional)<input name="lote" maxlength="60"></label>
         <label class="pd-wide">Motivo<select required name="motivo"><option value="">Selecione o motivo</option><option>Mofo ou deterioração</option><option>Embalagem danificada</option><option>Falha de refrigeração</option><option>Validade vencida</option><option>Outro</option></select></label>
         <label class="pd-wide">Observações (opcional)<textarea name="obs" rows="2" maxlength="500"></textarea></label>
+        <div class="pd-wide">
+          <div style="font-size:13px;margin-bottom:8px">Foto do produto (opcional)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button type="button" class="back" onclick="document.getElementById('pd-camera').click()">Tirar foto</button>
+            <button type="button" class="back" onclick="document.getElementById('pd-arquivo').click()">Escolher foto</button>
+          </div>
+          <input id="pd-camera" type="file" accept="image/*" capture="environment" style="display:none!important">
+          <input id="pd-arquivo" type="file" accept="image/*" style="display:none!important">
+          <div id="pd-anexo" hidden><img alt="Prévia da foto" id="pd-preview" style="display:block;max-width:100%;max-height:210px;border-radius:10px;margin:10px 0"><button type="button" class="back" id="pd-remover">Remover foto</button></div>
+          <small id="pd-aviso" role="status"></small>
+          <small style="display:block">Após a sincronização, quem tem acesso a Produtos Deteriorados pode ver a foto no histórico.</small>
+        </div>
         <small class="pd-wide">O registro não altera o saldo do estoque. Somente perdas sincronizadas e pendentes entram no relatório diário. Registros locais anteriores serão sincronizados ao abrir a aba.</small>
         <button class="btn-save pd-wide" type="submit">Registrar perda</button>
       </div>
@@ -3424,6 +3441,61 @@ function init(){
 (()=>{
   const el=id=>document.getElementById('pd-'+id);
   const form=el('form'), f=form.elements, status=el('status');
+  let foto='',generation=0,loadingPhoto=false;
+  function clearPhoto(){
+    generation++;foto='';loadingPhoto=false;
+    el('preview').removeAttribute('src');el('anexo').hidden=true;el('aviso').textContent='';
+    f.obs.maxLength=500;
+  }
+  for(const id of ['camera','arquivo']){
+    el(id).onchange=async e=>{
+      const file=e.target.files[0];if(!file)return;
+      e.target.value='';clearPhoto();const seq=generation;
+      loadingPhoto=true;el('aviso').textContent='Preparando foto…';
+      try{
+        if(file.size>20971520)throw Error();
+        const img=await createImageBitmap(file);
+        if(seq!==generation){img.close();return}
+        const canvas=document.createElement('canvas');
+        for(const size of [1400,1100,850,640]){
+          const scale=Math.min(1,size/Math.max(img.width,img.height));
+          canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          foto=canvas.toDataURL('image/jpeg',0.78);
+          if(foto.length<=500000)break;
+        }
+        img.close();
+        if(foto.length>500000||!foto.startsWith('data:image/jpeg;base64,'))throw Error();
+        el('preview').src=foto;el('anexo').hidden=false;f.obs.maxLength=490;
+        el('aviso').textContent='Foto pronta para anexar.';
+      }catch{if(seq===generation){clearPhoto();el('aviso').textContent='Não foi possível preparar a foto. Tente JPG ou PNG de até 20 MB.'}}
+      finally{if(seq===generation)loadingPhoto=false}
+    };
+  }
+  el('remover').onclick=clearPhoto;
+  form.addEventListener('reset',clearPhoto);
+  el('fechar').onclick=()=>el('zoom').close();
+  el('zoom').onclose=()=>el('ampliada').removeAttribute('src');
+  function photoButton(item,r){
+    const b=document.createElement('button');b.type='button';b.className='back';b.textContent='Ver foto';
+    b.onclick=async()=>{
+      const owner=key;
+      b.disabled=true;
+      try{
+        let src=r.foto;
+        if(!src){
+          const result=await fetch('/api/deteriorados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao:'foto',usuario:usuarioLogado.id||usuarioLogado.usuario,rows:[{id:r.id}]})});
+          if(!result.ok)throw Error();
+          src=(await result.json()).foto;
+        }
+        if(!src.startsWith('data:image/jpeg;base64,'))throw Error();
+        if(owner!==current()||!item.isConnected||!document.getElementById('p-deteriorados').classList.contains('active'))return;
+        el('ampliada').src=src;el('legenda').textContent=r.produto;el('zoom').showModal();
+      }catch{window.toast('Não foi possível abrir a foto. Confira a sessão e a conexão.','er')}
+      finally{b.disabled=false}
+    };
+    item.append(b);
+  }
   let key, products=[], request=0;
   function today(){
     const d=new Date();
@@ -3453,6 +3525,8 @@ function init(){
         for(const r of local)if(!r.id)r.id=crypto.randomUUID();
         localStorage.setItem(owner,JSON.stringify(local));
         const rows=resolveId?[{id:resolveId}]:local.filter(r=>!r.enviado).slice(0,100);
+        const photoIndex=rows.findIndex(r=>r.foto);
+        if(photoIndex!==-1)rows.splice(photoIndex+1);
         const res=await fetch('/api/deteriorados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:usuarioLogado.id||usuarioLogado.usuario,acao:resolveId?'resolver':'sync',rows})});
         if(owner!==key||owner!==current())return;
         if(!res.ok)throw Error(String(res.status));
@@ -3476,7 +3550,7 @@ function init(){
     const list=el('lista'), q=el('busca').value.trim().toLowerCase();
     list.replaceChildren();
     try{
-      const rows=read().filter(r=>Object.values(r).join(' ').toLowerCase().includes(q));
+      const rows=read().filter(({foto,...r})=>Object.values(r).join(' ').toLowerCase().includes(q));
       rows.sort((a,b)=>b.dia.localeCompare(a.dia));
       if(!rows.length) list.textContent=q?'Nenhum resultado.':'Nenhuma perda registrada.';
       for(const r of rows){
@@ -3486,6 +3560,7 @@ function init(){
         const info=document.createElement('div');
         info.textContent=[r.dia.split('-').reverse().join('/'),r.motivo,r.lote && 'Lote '+r.lote,r.responsavel].filter(Boolean).join(' · ');
         item.append(title,info);
+        if(r.temFoto||r.foto)photoButton(item,r);
         if(r.obs) item.append(document.createTextNode(r.obs));
         const state=document.createElement('div');
         state.textContent=r.resolvido?'Resolvido em '+new Date(r.resolvido).toLocaleString('pt-BR')+' · '+r.por:r.enviado?'Pendente · incluído no relatório':'Apenas neste aparelho · aguardando sincronização';
@@ -3548,6 +3623,9 @@ function init(){
   form.onsubmit=e=>{
     e.preventDefault();
     const row=Object.fromEntries(new FormData(form));
+    if(loadingPhoto){status.textContent='Aguarde a preparação da foto.';return}
+    if(foto&&row.obs.length>490){status.textContent='Com foto, use até 490 caracteres nas observações.';return}
+    if(foto)row.foto=foto;
     row.produto=row.produto.trim();
     if(!row.produto){f.produto.setCustomValidity('Informe o produto.');f.produto.reportValidity();return}
     const p=products.find(p=>p.id===row.produto || p.codBarra===row.produto);

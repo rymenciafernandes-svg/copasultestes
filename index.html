@@ -486,6 +486,14 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
 @media(min-width:900px){#p-deteriorados .page-body{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:18px}}
 </style>
 
+<style>
+#lista-validades .vt-check{display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:6px 10px;margin:4px 0 0;border-radius:7px;color:var(--ui-muted);font-size:13px;font-weight:600;min-height:34px}
+#lista-validades .vt-check input{width:17px;height:17px;margin:0;accent-color:var(--ui-primary);appearance:auto}
+#lista-validades .vt-ativa{box-shadow:inset 3px 0 var(--ui-primary)}
+#lista-validades .vt-ativa .vt-check{color:var(--ui-text);background:var(--ui-accent-soft)}
+#lista-validades .list-item{overflow-wrap:anywhere}
+@media(max-width:560px){#lista-validades .list-item{flex-wrap:wrap}#lista-validades .list-item>div:first-child{flex-basis:100%!important}}
+</style>
 </head>
 <body>
 <div class="app">
@@ -853,6 +861,7 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
     <div class="card">
       <div class="card-title">VENCIMENTOS REGISTRADOS</div>
       <div id="load-validades" class="loading" style="display:none"><div class="spin"></div>Buscando validades...</div>
+      <small style="color:var(--ui-muted)">As marcações de troca ficam salvas neste navegador.</small>
       <div id="lista-validades"></div>
     </div>
   </div>
@@ -2653,6 +2662,29 @@ window.renderListaValidades = function() {
     '</div>';
   });
   container.innerHTML = html;
+  const local = window.usuarioLogado?.local || '';
+  Array.from(container.children).forEach((item,i)=>{
+    const v=validadesData[i];
+    if(!v)return;
+    const key='vmax.troca.v1.'+JSON.stringify([local,v.dataCad,v.idProduto||v.id||v.nome,v.dataVenc,v.lote,v.responsavel]);
+    const label=document.createElement('label');
+    label.className='vt-check';
+    const box=document.createElement('input');
+    box.type='checkbox';
+    box.setAttribute('aria-label','Troca de '+v.nome+' com vencimento em '+v.dataVenc);
+    label.append(box,'Troca');
+    item.firstElementChild.append(label);
+    const paint=()=>item.classList.toggle('vt-ativa',box.checked);
+    try{box.checked=localStorage.getItem(key)==='1'}catch{box.disabled=true;label.append(' (indisponível)')}
+    paint();
+    box.onchange=()=>{
+      try{
+        if(box.checked)localStorage.setItem(key,'1');
+        else localStorage.removeItem(key);
+      }catch{box.checked=!box.checked;window.toast('Não foi possível salvar a marcação de troca.','er')}
+      paint();
+    };
+  });
 };
 
 window.excluirValidade = function(row) {

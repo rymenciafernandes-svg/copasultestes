@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 254 80" width="254" height="80">
+<title>Vmax</title>
+<path fill="#54e8df" d="M8 18H25L40 48 32 64Z"/>
+<path fill="#528dff" d="M32 64 55 18H72L49 64Z"/>
+<path fill="#54e8df" d="M32 18H47L39.5 33Z"/>
+<g fill="#f4f8ff" transform="translate(10 0) skewX(-10)">
+<path d="M73 64V28H85V32Q89 27 96 27Q104 27 107 33Q112 27 120 27Q133 27 133 42V64H120V44Q120 38 115 38Q109 38 109 45V64H97V44Q97 38 92 38Q86 38 86 45V64Z"/>
+<path fill-rule="evenodd" d="M166 28H179V64H166V60Q162 65 155 65C132 65 132 27 155 27Q162 27 166 32ZM158 38A8 8 0 1 0 158 54A8 8 0 1 0 158 38Z"/>
+<path d="M182 28H198L205 38 213 28H228L213 45 228 64H212L205 53 196 64H181L197 45Z"/>
+</g></svg>

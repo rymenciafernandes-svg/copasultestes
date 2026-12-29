@@ -1108,6 +1108,10 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
       <label class="checkbox-item"><input type="checkbox" id="prof-p-gestao"> Gestão de Controle</label>
       <label class="checkbox-item"><input type="checkbox" id="prof-p-vencclientes"> Venc. Clientes</label>
       <label class="checkbox-item"><input type="checkbox" id="prof-p-disparos"> Disparos WPP</label>
+      <label class="checkbox-item"><input type="checkbox" id="prof-p-historico"> Histórico de Relatórios Salvos</label>
+      <label class="checkbox-item"><input type="checkbox" id="prof-p-deteriorados"> Produtos Deteriorados</label>
+      <label class="checkbox-item"><input type="checkbox" id="prof-p-ordens-compra"> Gestão de Ordens de Compra</label>
+      <label class="checkbox-item"><input type="checkbox" id="prof-p-uniformes"> Controle de Uniformes</label>
     </div>
     <button class="btn-save" id="btn-save-prof-perms">Salvar Alterações de Permissões</button>
   </div>
@@ -1209,12 +1213,12 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
     <a href="disparos.html" data-perm="disparos" class="tool-link" style="border-color:rgba(16,185,129,0.3);color:#34d399;"><span>💬</span> Disparos em Lote (WhatsApp)</a>
     <a href="https://script.google.com/macros/s/AKfycbykpJP2ncPdJ9yjn0gbyAsbRB_j8yTclOMMIOBXfGwLmauuGgyn1lpKS4XbxRuAUL90/exec" target="_blank" class="tool-link" data-perm="ordemcompra"><span>🛒</span> Gerador de Ordem de Compra</a>
     <a href="https://script.google.com/macros/s/AKfycbwGujfCLrrYW1lOKif7KghTY7ltZDrJGyerwg-RCRmhdVo9zvPhF612OK616pG9wdd9/exec" target="_blank" class="tool-link" data-perm="gestao"><span>⚙️</span> Gestão de Controle</a>
-    <button type="button" class="tool-link" data-nav="ordens-compra" data-perm="gestao"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M16 3h5v5M10 14 21 3"/></svg> Gestão de Ordens de Compra</button>
-    <div class="tool-link" data-nav="historico" data-perm="relatorio" style="border-color:rgba(56,189,248,0.3);color:#38bdf8;"><span>📄</span> Histórico de Relatórios Salvos</div>
+    <button type="button" class="tool-link" data-nav="ordens-compra" data-perm="ordens-compra"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M16 3h5v5M10 14 21 3"/></svg> Gestão de Ordens de Compra</button>
+    <div class="tool-link" data-nav="historico" data-perm="historico" style="border-color:rgba(56,189,248,0.3);color:#38bdf8;"><span>📄</span> Histórico de Relatórios Salvos</div>
     <div class="tool-link" data-nav="validade" data-perm="validade" style="border-color:rgba(245,158,11,0.3);color:#fbbf24;"><span>📅</span> Controle de Validades</div>
-    <button type="button" class="tool-link" style="font-family:inherit;display:none" data-nav="deteriorados" data-perm="validade"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 7v4m0 3v.2"/></svg></span> Produtos Deteriorados</button>
+    <button type="button" class="tool-link" style="font-family:inherit;display:none" data-nav="deteriorados" data-perm="deteriorados"><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Zm0 7v4m0 3v.2"/></svg></span> Produtos Deteriorados</button>
     <div class="tool-link" data-nav="cartaz" data-perm="cartaz" style="border-color:rgba(236,72,153,0.3);color:#f472b6;"><span>🏷️</span> Gerador de Cartaz de Promoção</div>
-    <button type="button" class="tool-link uni-menu-link" data-nav="uniformes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 4 3 4-3 5 4-3 5-2-1v8H8v-8l-2 1-3-5 5-4Z"/></svg> Controle de Uniformes</button>
+    <button type="button" class="tool-link uni-menu-link" data-nav="uniformes" data-perm="uniformes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 4 3 4-3 5 4-3 5-2-1v8H8v-8l-2 1-3-5 5-4Z"/></svg> Controle de Uniformes</button>
     <button type="button" class="tool-link theme-settings-link" data-nav="configuracoes"><span class="theme-gear" aria-hidden="true">⚙</span> Configurações do Sistema</button>
     <div class="tool-link" id="btn-logout" style="margin-top:auto;border-color:rgba(239,68,68,0.3);color:#f87171;cursor:pointer"><span>🚪</span> Sair da Conta</div>
   </div>
@@ -1328,11 +1332,26 @@ window.atualizarMapaValidades = function() {
     }
   });
 };
+function vmaxPerms(value){
+  const p=String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!p.includes('modulos_v2')){
+    p.push('uniformes');
+    if(p.includes('gestao'))p.push('ordens-compra');
+    if(p.includes('validade'))p.push('deteriorados');
+    if(p.includes('relatorio'))p.push('historico');
+  }
+  return [...new Set(p)];
+}
+function vmaxPode(u,key){
+  if(!u)return false;
+  const p=vmaxPerms(u.permissoes);
+  return /gerente|administrador/i.test(u.funcao||'')||String(u.usuario).toLowerCase()==='admin'||p.includes('admin')||p.includes(key);
+}
 window.atualizarVisibilidadeMenu = function() {
   document.querySelectorAll('.menu-btn').forEach(function(b){ b.style.display = 'none'; });
   document.querySelectorAll('[data-perm]').forEach(function(el){ el.style.display = 'none'; });
   if (usuarioLogado) {
-    var permsStr = typeof usuarioLogado.permissoes === 'string' ? usuarioLogado.permissoes : (usuarioLogado.permissoes || []).join(',');
+    var permsStr = vmaxPerms(usuarioLogado.permissoes).join(',');
     var isAdm = (usuarioLogado.funcao && usuarioLogado.funcao.toLowerCase().indexOf('gerente') !== -1 || 
                  usuarioLogado.funcao && usuarioLogado.funcao.toLowerCase().indexOf('administrador') !== -1 || 
                  (permsStr.indexOf('admin') !== -1) || 
@@ -1357,6 +1376,7 @@ window.atualizarVisibilidadeMenu = function() {
   }
 };
 window.nav = function(page){
+  if(['uniformes','ordens-compra','historico','deteriorados'].includes(page)&&!vmaxPode(usuarioLogado,page))return window.toast('Acesso não autorizado.','er');
   document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('active'); });
   var pageEl = document.getElementById('p-' + page);
   if (pageEl) pageEl.classList.add('active');
@@ -1819,7 +1839,8 @@ document.addEventListener('DOMContentLoaded', function() {
   safeAddEvent('btn-save-prof-perms', 'click', function() {
     var userId = document.getElementById('prof-user-id').value;
     if (!userId) { window.toast('Usuário não selecionado!', 'er'); return; }
-    var perms = [];
+    var perms = JSON.parse(document.getElementById('prof-user-id').dataset.extraPerms || '[]').filter(k=>k!=='modulos_v2');
+    perms.push('modulos_v2');
     if (document.getElementById('prof-p-contagem').checked) perms.push('contagem');
     if (document.getElementById('prof-p-cadastrar').checked) perms.push('cadastrar');
     if (document.getElementById('prof-p-relatorio').checked) perms.push('relatorio');
@@ -1830,6 +1851,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (document.getElementById('prof-p-ordemcompra').checked) perms.push('ordemcompra');
     if (document.getElementById('prof-p-gestao').checked) perms.push('gestao');
     if (document.getElementById('prof-p-vencclientes').checked) perms.push('vencclientes');
+    if (document.getElementById('prof-p-disparos').checked) perms.push('disparos');
+    if (document.getElementById('prof-p-historico').checked) perms.push('historico');
+    if (document.getElementById('prof-p-deteriorados').checked) perms.push('deteriorados');
+    if (document.getElementById('prof-p-ordens-compra').checked) perms.push('ordens-compra');
+    if (document.getElementById('prof-p-uniformes').checked) perms.push('uniformes');
     var btn = this; btn.disabled = true; btn.textContent = 'Salvando...';
     google.script.run.withSuccessHandler(function(res) {
       btn.disabled = false; btn.textContent = 'Salvar Alterações de Permissões';
@@ -3123,6 +3149,11 @@ window.carregarSolicitacoesPendentes = function() {
           '<label class="checkbox-item"><input type="checkbox" id="p-oc-' + item.id + '"> Ordem de Compra</label>' +
           '<label class="checkbox-item"><input type="checkbox" id="p-ges-' + item.id + '"> Gestão de Controle</label>' +
           '<label class="checkbox-item"><input type="checkbox" id="p-venc-' + item.id + '"> Venc. Clientes</label>' +
+          '<label class="checkbox-item"><input type="checkbox" id="p-disparos-' + item.id + '"> Disparos WPP</label>' +
+          '<label class="checkbox-item"><input type="checkbox" id="p-historico-' + item.id + '"> Histórico de Relatórios Salvos</label>' +
+          '<label class="checkbox-item"><input type="checkbox" id="p-deteriorados-' + item.id + '"> Produtos Deteriorados</label>' +
+          '<label class="checkbox-item"><input type="checkbox" id="p-ordens-compra-' + item.id + '"> Gestão de Ordens de Compra</label>' +
+          '<label class="checkbox-item"><input type="checkbox" id="p-uniformes-' + item.id + '"> Controle de Uniformes</label>' +
         '</div>' +
         '<button class="btn-save" onclick="window.aprovarSolicitacaoUser(\'' + item.id + '\')" style="margin-top:10px">Aprovar e Criar Acesso</button>' +
       '</div>';
@@ -3136,7 +3167,7 @@ window.aprovarSolicitacaoUser = function(id) {
   var u = document.getElementById('adm-u-' + id).value.trim();
   var p = document.getElementById('adm-p-' + id).value.trim();
   if (!u || !p) { window.toast('Defina usuário e senha para aprovar!', 'er'); return; }
-  var perms = [];
+  var perms = ['modulos_v2'];
   if (document.getElementById('p-cont-' + id).checked) perms.push('contagem');
   if (document.getElementById('p-cad-' + id).checked) perms.push('cadastrar');
   if (document.getElementById('p-rel-' + id).checked) perms.push('relatorio');
@@ -3147,6 +3178,11 @@ window.aprovarSolicitacaoUser = function(id) {
   if (document.getElementById('p-oc-' + id).checked) perms.push('ordemcompra');
   if (document.getElementById('p-ges-' + id).checked) perms.push('gestao');
   if (document.getElementById('p-venc-' + id).checked) perms.push('vencclientes');
+  if (document.getElementById('p-disparos-' + id).checked) perms.push('disparos');
+  if (document.getElementById('p-historico-' + id).checked) perms.push('historico');
+  if (document.getElementById('p-deteriorados-' + id).checked) perms.push('deteriorados');
+  if (document.getElementById('p-ordens-compra-' + id).checked) perms.push('ordens-compra');
+  if (document.getElementById('p-uniformes-' + id).checked) perms.push('uniformes');
   window.toast('Aprovando solicitação...', 'ok');
   google.script.run.withSuccessHandler(function(res) {
     window.toast(res ? res.mensagem : 'Usuário aprovado!', (res && res.sucesso) ? 'ok' : 'er');
@@ -3196,7 +3232,8 @@ window.abrirModalPerfil = function(id) {
   document.getElementById('prof-funcao').textContent = u.funcao || 'Não informada';
   document.getElementById('prof-local').textContent = u.local || 'Geral';
   document.getElementById('prof-telefone').textContent = u.telefone || 'Não informado';
-  var perms = (u.permissoes || '').split(',');
+  var perms = vmaxPerms(u.permissoes);
+  document.getElementById('prof-user-id').dataset.extraPerms=JSON.stringify(perms.filter(k=>!document.getElementById('prof-p-'+k)));
   document.getElementById('prof-p-contagem').checked = perms.indexOf('contagem') > -1;
   document.getElementById('prof-p-cadastrar').checked = perms.indexOf('cadastrar') > -1;
   document.getElementById('prof-p-relatorio').checked = perms.indexOf('relatorio') > -1;
@@ -3207,6 +3244,11 @@ window.abrirModalPerfil = function(id) {
   document.getElementById('prof-p-ordemcompra').checked = perms.indexOf('ordemcompra') > -1;
   document.getElementById('prof-p-gestao').checked = perms.indexOf('gestao') > -1;
   document.getElementById('prof-p-vencclientes').checked = perms.indexOf('vencclientes') > -1;
+  document.getElementById('prof-p-disparos').checked = perms.includes('disparos');
+  document.getElementById('prof-p-historico').checked = perms.includes('historico');
+  document.getElementById('prof-p-deteriorados').checked = perms.includes('deteriorados');
+  document.getElementById('prof-p-ordens-compra').checked = perms.includes('ordens-compra');
+  document.getElementById('prof-p-uniformes').checked = perms.includes('uniformes');
   document.getElementById('modal-perfil-user').style.display = 'flex';
 };
 

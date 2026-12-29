@@ -826,9 +826,9 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
           <input id="pd-arquivo" type="file" accept="image/*" style="display:none!important">
           <div id="pd-anexo" hidden><img alt="Prévia da foto" id="pd-preview" style="display:block;max-width:100%;max-height:210px;border-radius:10px;margin:10px 0"><button type="button" class="back" id="pd-remover">Remover foto</button></div>
           <small id="pd-aviso" role="status"></small>
-          <small style="display:block">A foto fica salva apenas neste navegador.</small>
+          <small style="display:block">A foto ficará disponível para quem tem acesso a Produtos Deteriorados.</small>
         </div>
-        <small class="pd-wide">O registro não altera o saldo do estoque. O histórico fica neste navegador, por usuário e local. Limpar os dados do site apaga os registros.</small>
+        <small class="pd-wide">O registro não altera o saldo do estoque. As perdas são compartilhadas com a equipe autorizada. Aguarde a confirmação de envio.</small>
         <button class="btn-save pd-wide" type="submit">Registrar perda</button>
       </div>
       <div id="pd-status" role="status"></div>
@@ -836,7 +836,7 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
     <section class="card">
       <div class="card-title">Histórico de perdas</div>
       <input type="search" id="pd-busca" placeholder="Buscar produto, lote ou motivo" aria-label="Buscar no histórico">
-      <div id="pd-lista"></div>
+      <button type="button" class="back" id="pd-refresh">Atualizar histórico</button><div id="pd-network" role="status" style="margin:8px 0;font-size:13px"></div><div id="pd-lista"></div>
     </section>
   </div>
 </div>
@@ -3480,7 +3480,7 @@ function init(){
       const owner=key;
       b.disabled=true;
       try{
-        let src=r.foto;
+        let src=r.foto||(await api('foto',{id:r.id})).foto;
         if(!src.startsWith('data:image/jpeg;base64,'))throw Error();
         if(owner!==current()||!item.isConnected||!document.getElementById('p-deteriorados').classList.contains('active'))return;
         el('ampliada').src=src;el('legenda').textContent=r.produto;el('zoom').showModal();
@@ -3506,11 +3506,59 @@ function init(){
     if(!Array.isArray(rows)) throw Error();
     return rows;
   }
+  let shared=[],busy=false,again=false;
+  const active=()=>key&&key===current()&&document.getElementById('p-deteriorados').classList.contains('active');
+  async function api(acao,args={}){
+    const r=await fetch('/api/deteriorados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({acao,usuario:usuarioLogado.id||usuarioLogado.usuario,...args})});
+    if(!r.ok)throw Error(String(r.status));
+    return r.json();
+  }
+  function saveQueue(rows){
+    localStorage.setItem(key,JSON.stringify(rows));
+  }
+  async function refresh(){
+    if(!active())return;
+    if(busy){again=true;return}
+    busy=true;
+    const n=request,msg=el('network');
+    msg.textContent='Atualizando histórico…';
+    try{
+      const local=read();
+      for(const r of local)if(!r.id)r.id=crypto.randomUUID();
+      if(local.length)saveQueue(local);
+      render();
+      for(const row of local){
+        if(n!==request||!active())return;
+        const {row:saved}=await api('salvar',{id:row.id,row});
+        if(n!==request||!active())return;
+        if(saved?.id!==row.id||(row.foto&&!saved.temFoto))throw Error();
+        shared=[saved,...shared.filter(x=>x.id!==row.id)];
+        saveQueue(read().filter(x=>x.id!==row.id));render();
+      }
+      const next=new Map();
+      for(let offset=0;;offset+=40){
+        const page=await api('listar',{offset});
+        if(n!==request||!active())return;
+        for(const r of page.rows)next.set(r.id,r);
+        if(!page.more)break;
+      }
+      shared=[...next.values()];render();
+      msg.textContent='Histórico compartilhado atualizado.';
+    }catch(e){
+      if(n===request)msg.textContent=e.message==='401'?'Sessão expirada. Saia e entre novamente.':e.message==='403'?'Acesso ao histórico negado.':'Não foi possível atualizar. Registros pendentes continuam neste aparelho. Tente novamente.';
+    }finally{
+      busy=false;if(again){again=false;refresh()}
+    }
+  }
+  el('refresh').onclick=refresh;
+  window.addEventListener('online',refresh);
+  window.addEventListener('focus',refresh);
   function render(){
     const list=el('lista'), q=el('busca').value.trim().toLowerCase();
     list.replaceChildren();
     try{
-      const original=read(), owner=key;
+      const queue=read(),owner=key;
+      const original=[...queue,...shared.filter(r=>!queue.some(x=>x.id===r.id))];
       const rows=original.filter(({foto,...r})=>Object.values(r).join(' ').toLowerCase().includes(q));
       rows.sort((a,b)=>b.dia.localeCompare(a.dia));
       if(!rows.length) list.textContent=q?'Nenhum resultado.':'Nenhuma perda registrada.';
@@ -3526,21 +3574,28 @@ function init(){
         del.style.cssText='position:absolute;top:10px;right:0;width:40px;height:40px;display:grid;place-items:center;color:#ff8585;background:#ef444420;border-radius:9px;border:0;cursor:pointer';
         del.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
         item.style.cssText='position:relative;padding-right:50px';
-        del.onclick=()=>{
-          if(!confirm('Excluir do histórico local a perda de '+title.textContent+' em '+r.dia.split('-').reverse().join('/')+'?'+(r.foto?' A foto também será excluída.':'')))return;
+        const pendingRow=queue.includes(r);
+        del.onclick=async()=>{
+          if(busy)return window.toast('Aguarde a atualização do histórico.','er');
+          if(owner!==current()||!confirm('Excluir '+title.textContent+(pendingRow?' da fila deste aparelho?':' do histórico de toda a equipe?')+((r.foto||r.temFoto)?' A foto também será excluída.':'')))return;
           try{
-            if(owner!==key||JSON.stringify(read())!==JSON.stringify(original)){
-              render();window.toast('O histórico mudou. Confira o registro e tente novamente.','er');return;
+            if(pendingRow){
+              if(JSON.stringify(read())!==JSON.stringify(queue))return refresh();
+              saveQueue(queue.filter(x=>x!==r));
+            }else{
+              del.disabled=true;
+              await api('excluir',{id:r.id});
+              if(owner!==current())return;
+              shared=shared.filter(x=>x.id!==r.id);
             }
-            localStorage.setItem(owner,JSON.stringify(original.filter(entry=>entry!==r)));
-            render();status.textContent='Perda excluída do histórico local.';
-          }catch{window.toast('Não foi possível excluir a perda.','er')}
+            render();status.textContent='Perda excluída.';refresh();
+          }catch{del.disabled=false;window.toast('Falha ao excluir. Atualize o histórico.','er')}
         };
         item.append(del,title,info);
-        if(r.foto)photoButton(item,r);
+        if(r.foto||r.temFoto)photoButton(item,r);
         if(r.obs) item.append(document.createTextNode(r.obs));
         const state=document.createElement('div');
-        state.textContent=r.resolvido?'Resolvido':'Registro local';
+        state.textContent=pendingRow?'Envio pendente neste aparelho':'Compartilhado';
         item.append(state);
         list.append(item);
       }
@@ -3604,17 +3659,17 @@ function init(){
     try{
       const rows=read();
       row.responsavel=usuarioLogado.nome || usuarioLogado.usuario;
-      rows.unshift(row);
+      row.id=crypto.randomUUID();rows.unshift(row);
       localStorage.setItem(key,JSON.stringify(rows));
     }catch{status.textContent='Falha ao salvar. Confira a sessão e o espaço disponível neste navegador.';return}
     form.reset(); f.dia.value=today(); el('busca').value='';
-    status.textContent='Perda registrada neste aparelho.';render();
+    status.textContent='';render();refresh();
   };
   window.abrirDeteriorados=async()=>{
     const n=++request;
     key=current(); form.reset(); f.produto.setCustomValidity('');
     f.dia.max=f.dia.value=today(); status.textContent=el('busca').value='';
-    render();
+    shared=[];render();refresh();
     products=[]; el('produtos').replaceChildren();
     el('catalogo').textContent='Carregando catálogo…';
     try{

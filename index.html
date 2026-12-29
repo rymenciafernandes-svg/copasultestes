@@ -3510,7 +3510,8 @@ function init(){
     const list=el('lista'), q=el('busca').value.trim().toLowerCase();
     list.replaceChildren();
     try{
-      const rows=read().filter(({foto,...r})=>Object.values(r).join(' ').toLowerCase().includes(q));
+      const original=read(), owner=key;
+      const rows=original.filter(({foto,...r})=>Object.values(r).join(' ').toLowerCase().includes(q));
       rows.sort((a,b)=>b.dia.localeCompare(a.dia));
       if(!rows.length) list.textContent=q?'Nenhum resultado.':'Nenhuma perda registrada.';
       for(const r of rows){
@@ -3519,7 +3520,23 @@ function init(){
         title.textContent=r.produto+' · '+Number(r.qtd).toLocaleString('pt-BR')+' '+r.un;
         const info=document.createElement('div');
         info.textContent=[r.dia.split('-').reverse().join('/'),r.motivo,r.lote && 'Lote '+r.lote,r.responsavel].filter(Boolean).join(' · ');
-        item.append(title,info);
+        const del=document.createElement('button');
+        del.type='button';del.className='del';del.title='Excluir perda';
+        del.setAttribute('aria-label','Excluir perda de '+title.textContent);
+        del.style.cssText='position:absolute;top:10px;right:0;width:40px;height:40px;display:grid;place-items:center;color:#ff8585;background:#ef444420;border-radius:9px;border:0;cursor:pointer';
+        del.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>';
+        item.style.cssText='position:relative;padding-right:50px';
+        del.onclick=()=>{
+          if(!confirm('Excluir do histórico local a perda de '+title.textContent+' em '+r.dia.split('-').reverse().join('/')+'?'+(r.foto?' A foto também será excluída.':'')))return;
+          try{
+            if(owner!==key||JSON.stringify(read())!==JSON.stringify(original)){
+              render();window.toast('O histórico mudou. Confira o registro e tente novamente.','er');return;
+            }
+            localStorage.setItem(owner,JSON.stringify(original.filter(entry=>entry!==r)));
+            render();status.textContent='Perda excluída do histórico local.';
+          }catch{window.toast('Não foi possível excluir a perda.','er')}
+        };
+        item.append(del,title,info);
         if(r.foto)photoButton(item,r);
         if(r.obs) item.append(document.createTextNode(r.obs));
         const state=document.createElement('div');

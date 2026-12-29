@@ -7,7 +7,7 @@ module.exports=async(req,res)=>{
   try{
     const u=await auth(req);
     if(!u)return send(res,401,{});
-    if(!/gerente|administrador/i.test(u.funcao)&&u.usuario!=='admin'&&!/(^|,)(validade|admin)(,|$)/.test(String(u.permissoes).replace(/\s/g,'')))return send(res,403,{});
+    if(!vmaxPode(u,'deteriorados'))return send(res,403,{error:'Acesso não autorizado.'});
     const {acao,rows=[],usuario}=req.body;
     if(String(usuario)!==String(u.id||u.usuario))return send(res,401,{});
     if(!['sync','resolver'].includes(acao)||!Array.isArray(rows)||rows.length>100||rows.some(r=>!r||!/^[-0-9a-f]{36}$/i.test(r.id)))return send(res,400,{});
@@ -18,3 +18,19 @@ module.exports=async(req,res)=>{
     send(res,200,data);
   }catch{send(res,502,{})}
 };
+
+function vmaxPerms(value){
+  const p=String(value||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!p.includes('modulos_v2')){
+    p.push('uniformes');
+    if(p.includes('gestao'))p.push('ordens-compra');
+    if(p.includes('validade'))p.push('deteriorados');
+    if(p.includes('relatorio'))p.push('historico');
+  }
+  return [...new Set(p)];
+}
+function vmaxPode(u,key){
+  if(!u)return false;
+  const p=vmaxPerms(u.permissoes);
+  return /gerente|administrador/i.test(u.funcao||'')||String(u.usuario).toLowerCase()==='admin'||p.includes('admin')||p.includes(key);
+}

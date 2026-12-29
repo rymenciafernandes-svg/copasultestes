@@ -809,7 +809,7 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
         <label>Lote (opcional)<input name="lote" maxlength="60"></label>
         <label class="pd-wide">Motivo<select required name="motivo"><option value="">Selecione o motivo</option><option>Mofo ou deterioração</option><option>Embalagem danificada</option><option>Falha de refrigeração</option><option>Validade vencida</option><option>Outro</option></select></label>
         <label class="pd-wide">Observações (opcional)<textarea name="obs" rows="2" maxlength="500"></textarea></label>
-        <small class="pd-wide">O registro não altera o saldo do estoque. O histórico fica neste navegador, por usuário e local. Limpar os dados do site apaga os registros.</small>
+        <small class="pd-wide">O registro não altera o saldo do estoque. Somente perdas sincronizadas e pendentes entram no relatório diário. Registros locais anteriores serão sincronizados ao abrir a aba.</small>
         <button class="btn-save pd-wide" type="submit">Registrar perda</button>
       </div>
       <div id="pd-status" role="status"></div>
@@ -817,6 +817,8 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
     <section class="card">
       <div class="card-title">Histórico de perdas</div>
       <input type="search" id="pd-busca" placeholder="Buscar produto, lote ou motivo" aria-label="Buscar no histórico">
+      <button class="back" type="button" id="pd-refresh">Sincronizar</button>
+      <div id="pd-sync" role="status"></div>
       <div id="pd-lista"></div>
     </section>
   </div>
@@ -1226,7 +1228,7 @@ body { background:#0e1412; background-image:radial-gradient(ellipse at 50% -20%,
   };
 
 window.enviarAlertaValidade = function() {
-  if(!confirm("Deseja enviar o relatório de validades para os e-mails cadastrados agora?")) return;
+  if(!confirm("Deseja enviar o relatório de validades e perdas pendentes sincronizadas para os e-mails cadastrados agora?")) return;
   alert("O relatório está sendo gerado e enviado. Isso pode levar alguns segundos...");
   fetch(GOOGLE_WEB_APP_URL, {
     method: 'POST',
@@ -3371,6 +3373,37 @@ function init(){
     if(!Array.isArray(rows)) throw Error();
     return rows;
   }
+  let busy=false;
+  async function sync(resolveId){
+    if(busy)return;
+    busy=true;
+    const owner=key, message=el('sync');
+    message.textContent='Sincronizando…';
+    try{
+      do{
+        const local=read();
+        for(const r of local)if(!r.id)r.id=crypto.randomUUID();
+        localStorage.setItem(owner,JSON.stringify(local));
+        const rows=resolveId?[{id:resolveId}]:local.filter(r=>!r.enviado).slice(0,100);
+        const res=await fetch('/api/deteriorados',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usuario:usuarioLogado.id||usuarioLogado.usuario,acao:resolveId?'resolver':'sync',rows})});
+        if(owner!==key||owner!==current())return;
+        if(!res.ok)throw Error(String(res.status));
+        const data=await res.json();
+        if(owner!==key||owner!==current())return;
+        const ids=new Set(data.perdas.map(r=>r.id));
+        if(rows.some(r=>!ids.has(r.id)))throw Error();
+        const remaining=read().filter(r=>!r.enviado&&!ids.has(r.id));
+        localStorage.setItem(owner,JSON.stringify([...remaining,...data.perdas.map(r=>({...r,enviado:true}))]));
+        render();resolveId=null;
+        if(!remaining.length)break;
+      }while(true);
+      message.textContent='Sincronizado com a planilha.';
+    }catch(e){
+      message.textContent=e.message==='401'?'Entre novamente para sincronizar.':'Sincronização não confirmada. Confira a conexão e a configuração do relatório.';
+    }finally{busy=false;if(owner!==key&&key===current())sync()}
+  }
+  el('refresh').onclick=()=>sync();
+  window.addEventListener('online',()=>{if(key&&key===current())sync()});
   function render(){
     const list=el('lista'), q=el('busca').value.trim().toLowerCase();
     list.replaceChildren();
@@ -3386,6 +3419,15 @@ function init(){
         info.textContent=[r.dia.split('-').reverse().join('/'),r.motivo,r.lote && 'Lote '+r.lote,r.responsavel].filter(Boolean).join(' · ');
         item.append(title,info);
         if(r.obs) item.append(document.createTextNode(r.obs));
+        const state=document.createElement('div');
+        state.textContent=r.resolvido?'Resolvido em '+new Date(r.resolvido).toLocaleString('pt-BR')+' · '+r.por:r.enviado?'Pendente · incluído no relatório':'Apenas neste aparelho · aguardando sincronização';
+        item.append(state);
+        if(r.enviado&&!r.resolvido){
+          const done=document.createElement('button');
+          done.type='button';done.className='back';done.textContent='Marcar como resolvido';
+          done.onclick=()=>{if(!busy&&confirm('Retirar '+r.produto+' dos próximos relatórios? O histórico será mantido.'))sync(r.id)};
+          item.append(done);
+        }
         list.append(item);
       }
     }catch{list.textContent='Não foi possível ler o histórico local.'}
@@ -3449,13 +3491,13 @@ function init(){
       localStorage.setItem(key,JSON.stringify(rows));
     }catch{status.textContent='Falha ao salvar. Confira a sessão e o espaço disponível neste navegador.';return}
     form.reset(); f.dia.value=today(); el('busca').value='';
-    status.textContent='Perda registrada.';render();
+    status.textContent='Perda registrada neste aparelho.';render();sync();
   };
   window.abrirDeteriorados=async()=>{
     const n=++request;
     key=current(); form.reset(); f.produto.setCustomValidity('');
     f.dia.max=f.dia.value=today(); status.textContent=el('busca').value='';
-    render();
+    render();sync();
     products=[]; el('produtos').replaceChildren();
     el('catalogo').textContent='Carregando catálogo…';
     try{

@@ -3402,6 +3402,7 @@ function init(){
     el('catalogo').textContent=p.codBarra?'Código de barras: '+p.codBarra:'Produto selecionado.';
   }
   function show(){
+    if(!input.value.trim())return hide();
     opened=true;
     results.replaceChildren();
     if(!products.length)return;
@@ -3409,21 +3410,12 @@ function init(){
     const matches=products.filter(p=>p.search.includes(q));
     matches.sort((a,b)=>Number(b.codBarra===q||b.id===q)-Number(a.codBarra===q||a.id===q));
     if(!matches.length){results.textContent='Nenhum produto encontrado. Confira o código ou digite o nome.';return}
-    let pos=0;
-    function more(){
-      for(const p of matches.slice(pos,pos+30)){
-        const btn=document.createElement('button');
-        btn.type='button';btn.textContent=p.label+(p.codBarra?' · '+p.codBarra:'');
-        btn.onclick=()=>choose(p);results.append(btn);
-      }
-      pos+=30;
-      if(pos<matches.length){
-        const next=document.createElement('button');
-        next.type='button';next.textContent='Ver mais produtos';
-        next.onclick=()=>{next.remove();more()};results.append(next);
-      }
+    for(const p of matches){
+      const btn=document.createElement('button');
+      btn.type='button';btn.textContent=p.label+(p.codBarra?' · '+p.codBarra:'');
+      btn.onclick=()=>choose(p);results.append(btn);
     }
-    more();results.scrollTop=0;
+    results.scrollTop=0;
   }
   function scanned(){
     pending=true;
@@ -3434,10 +3426,9 @@ function init(){
     else {input.setCustomValidity('Selecione um produto ou digite o nome.');show()}
   }
   el('cam').onclick=()=>{hide();window.abrirScannerAoVivo('pd-input',scanned)};
-  input.onfocus=input.onclick=show;
   input.oninput=()=>{
     pending=false;input.setCustomValidity('');
-    if(products.length)el('catalogo').textContent='Escolha na lista ou digite o nome manualmente.';
+    if(products.length)el('catalogo').textContent='Digite o nome ou código para pesquisar, ou use a câmera.';
     show();
   };
   input.onkeydown=e=>{if(e.key==='Escape')hide()};
@@ -3472,7 +3463,7 @@ function init(){
       if(n!==request || key!==current())return;
       products=data.filter(p=>p.nome).map(p=>({...p,label:p.nome+(p.id?' — '+p.id:'')}));
       for(const p of products)p.search=norm([p.nome,p.id,p.codBarra].join(' '));
-      el('catalogo').textContent='Escolha na lista ou digite o nome manualmente.';
+      el('catalogo').textContent='Digite o nome ou código para pesquisar, ou use a câmera.';
       if(pending)scanned();else if(opened)show();
     }catch{if(n===request)el('catalogo').textContent='Catálogo indisponível. Digite o nome do produto.'}
   };
